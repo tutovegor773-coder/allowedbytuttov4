@@ -6,13 +6,26 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - run: brew install xcodegen
+      - run: brew install xcodegen ldid
       - run: xcodegen
       - name: Build (без подписи)
         run: |
           xcodebuild -project SchoolPlanner.xcodeproj -scheme SchoolPlanner \
             -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
             -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+      - name: Вшить entitlements (App Groups) в приложение и виджет
+        run: |
+          APP=build/Build/Products/Release-iphoneos/SchoolPlanner.app
+          ls "$APP/PlugIns"
+          ldid -SApp/SchoolPlanner.entitlements "$APP/SchoolPlanner"
+          for X in "$APP"/PlugIns/*.appex; do
+            N=$(basename "$X" .appex)
+            ldid -SWidget/SchoolPlannerWidget.entitlements "$X/$N"
+            echo "--- entitlements виджета ($N):"
+            ldid -e "$X/$N"
+          done
+          echo "--- entitlements приложения:"
+          ldid -e "$APP/SchoolPlanner"
       - name: Упаковка в .ipa
         run: |
           mkdir Payload
